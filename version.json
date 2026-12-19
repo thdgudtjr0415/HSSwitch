@@ -1,6 +1,6 @@
 {
-  "version": "1.2.4",
+  "version": "1.2.5",
   "url": "https://github.com/thdgudtjr0415/HSSwitch/releases/latest/download/HSSwitch.zip",
-  "md5": "3C9CE5A3CA57F6C766568324AE90605F",
-  "notes": "- 앱이 갑자기 꺼졌을 때 원인을 찾을 수 있도록 오류와 충돌 기록을 남겨요\n- 기록은 %APPDATA%\\HSSwitch\\hsswitch.log에 저장돼요"
+  "md5": "A9E90311AD18055EA19376AF62E421AC",
+  "notes": "- 단축키가 Windows가 직접 전달하는 방식으로 바뀌어, 앱은 켜져 있는데 단축키만 안 먹는 문제가 없어져요\n- 다른 프로그램과 겹치는 단축키는 상태바와 알림으로 알려줘요\n- 단축키 눌림과 5분마다 동작 상태를 로그에 남겨요"
 }
