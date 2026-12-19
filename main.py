@@ -7,6 +7,12 @@ HSSwitch — 스피커/헤드셋/마이크 빠른 전환 프로그램
 - 전환 시 Console/Multimedia/Communications 세 역할 모두 갱신
 """
 
+import crash_log
+from version import APP_VERSION
+
+# 무거운 라이브러리(pycaw, pywebview 등)를 불러오다 죽어도 기록이 남도록 가장 먼저 시작한다
+crash_log.setup(APP_VERSION)
+
 import ctypes
 import os
 import sys
@@ -17,22 +23,21 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
 import comtypes
-import keyboard
 import pystray
 from PIL import ImageTk
 
 import audio_devices
 import config_manager
-import crash_log
+import hotkeys
 import icon_art
 import icon_store
 import startup_manager
 import tray_popup_web
 import updater
 from policy_config import set_default_device
-from version import APP_VERSION
 
 APP_TITLE = "HSSwitch"
+_HEARTBEAT_MS = 5 * 60 * 1000
 
 
 def _resource_path(relative_path: str) -> str:
@@ -99,6 +104,7 @@ class HSSwitchApp:
         # refresh_devices()가 트레이 갱신을 부르므로, 트레이가 만들어지기 전에도 속성은 있어야 한다
         self.tray_icon = None
         self._tray_key = None
+        self.hotkey_manager = hotkeys.HotkeyManager()
 
         # 다른 스레드에서 tkinter 위젯을 직접 호출하면 안 되므로 미리 캐싱
         self.screen_width = root.winfo_screenwidth()
@@ -115,9 +121,15 @@ class HSSwitchApp:
             self.root.after(4000, self._retry_refresh_devices_if_empty)
             self.root.after(10000, self._retry_refresh_devices_if_empty)
 
+        self.root.after(_HEARTBEAT_MS, self._heartbeat)
+
         # 창이 뜨는 타이밍과 겹치지 않게 늦춰서 확인한다. 꺼져 있어도 수동 "업데이트 확인"은 항상 동작한다.
         if config_manager.load_auto_update_check():
             self.root.after(2000, lambda: self._check_for_update(silent=True))
+
+    def _heartbeat(self):
+        crash_log.log("동작 중")  # 로그의 마지막 줄 시각이 곧 앱이 꺼진 시각(±5분)이다
+        self.root.after(_HEARTBEAT_MS, self._heartbeat)
 
     def _retry_refresh_devices_if_empty(self):
         if not self.playback_devices and not self.recording_devices:
@@ -681,17 +693,13 @@ class HSSwitchApp:
         if not hotkey:
             return None
         try:
-            keyboard.parse_hotkey(hotkey)
-        except Exception:
+            hotkeys.parse_hotkey(hotkey)
+        except ValueError:
             return "단축키 형식이 올바르지 않아요. 예: ctrl+alt+1"
         return None
 
-    # Windows 가상 키 코드 -> keyboard 라이브러리가 읽는 키 이름 (숫자/영문/F키는 코드 범위로 처리)
-    _HOTKEY_KEY_NAMES = {
-        37: "left", 38: "up", 39: "right", 40: "down", 32: "space", 13: "enter",
-        45: "insert", 36: "home", 35: "end", 33: "page up", 34: "page down",
-        192: "`", 189: "-", 187: "=", 219: "[", 221: "]", 186: ";", 222: "'", 190: ".", 191: "/", 220: "\\",
-    }
+    # Windows 가상 키 코드 -> 단축키 이름 (숫자/영문/F키는 코드 범위로 처리)
+    _HOTKEY_KEY_NAMES = {code: name for name, code in hotkeys.NAMED_KEYS.items()}
 
     @classmethod
     def _capture_hotkey(cls, event, hotkey_var: tk.StringVar):
@@ -715,21 +723,21 @@ class HSSwitchApp:
         return "break"
 
     def _register_hotkeys(self):
-        try:
-            keyboard.unhook_all_hotkeys()
-        except AttributeError:
-            pass  # 키보드 리스너가 아직 초기화되기 전
-        for idx, p in enumerate(self.profiles):
-            hotkey = p.get("hotkey")
-            if not hotkey:
-                continue
-            try:
-                keyboard.add_hotkey(hotkey, self._make_hotkey_callback(idx))
-            except Exception:
-                pass
+        registrations = [
+            (p["hotkey"], self._make_hotkey_callback(idx, p["hotkey"]))
+            for idx, p in enumerate(self.profiles)
+            if p.get("hotkey")
+        ]
+        failed = self.hotkey_manager.set_hotkeys(registrations)
+        if failed:
+            message = "단축키를 쓸 수 없어요: " + ", ".join(f"{hotkey} ({reason})" for hotkey, reason in failed)
+            crash_log.log(message)
+            self.status_var.set(message)
+            self._notify(message)
 
-    def _make_hotkey_callback(self, idx: int):
+    def _make_hotkey_callback(self, idx: int, hotkey: str):
         def callback():
+            crash_log.log(f"단축키 눌림: {hotkey}")
             self.root.after(0, lambda: self.apply_profile_by_index(idx))
 
         return callback
@@ -816,10 +824,7 @@ class HSSwitchApp:
 
     def quit_app(self):
         crash_log.log("종료 요청: 트레이 메뉴 또는 종료 동작")
-        try:
-            keyboard.unhook_all_hotkeys()
-        except AttributeError:
-            pass
+        self.hotkey_manager.stop()
         if self.tray_icon:
             self.tray_icon.stop()
         tray_popup_web.shutdown()
@@ -828,8 +833,8 @@ class HSSwitchApp:
 
 def main():
     if not _ensure_single_instance():
+        crash_log.log("이미 실행 중인 HSSwitch가 있어 이 프로세스는 바로 종료")
         return
-    crash_log.setup(APP_VERSION)
 
     ready = threading.Event()
     holder = {}

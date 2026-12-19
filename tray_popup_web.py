@@ -554,7 +554,7 @@ def _build_html(app) -> str:
       }});
     }}
 
-    // 단축키 칸: 누른 키 조합을 keyboard 라이브러리가 읽는 "ctrl+alt+1" 형태로 채운다
+    // 단축키 칸: 누른 키 조합을 "ctrl+alt+1" 형태로 채운다
     var HSW_KEY_NAMES = {{
       ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Space: 'space',
       Enter: 'enter', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',

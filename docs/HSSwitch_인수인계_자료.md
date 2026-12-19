@@ -14,7 +14,7 @@ HSSwitch는 스피커/헤드셋/마이크 같은 Windows 오디오 장치를 클
 |---|---|
 | 저장소 | https://github.com/thdgudtjr0415/HSSwitch (Public, 브랜치는 `main` 하나로 운영) |
 | 로컬 경로 | `C:\Users\SHS\Desktop\HSSwitch` |
-| 언어/라이브러리 | Python 3.13, pycaw, comtypes, pystray, Pillow, keyboard, pywebview (tkinter는 표준 라이브러리) |
+| 언어/라이브러리 | Python 3.13, pycaw, comtypes, pystray, Pillow, pywebview (tkinter는 표준 라이브러리, 전역 단축키는 ctypes로 RegisterHotKey 호출) |
 | 빌드 | PyInstaller `--onedir` (폴더 배포), 결과물 `dist\HSSwitch.zip` |
 | 배포 | GitHub Releases (zip 첨부) + 저장소 루트 `version.json` |
 | 자동 업데이트 | 앱이 `version.json`을 읽어 새 버전 확인 → zip 다운로드/검증 → 배치 스크립트로 교체 후 재시작 |
